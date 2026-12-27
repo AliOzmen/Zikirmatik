@@ -180,7 +180,7 @@ const gunAd=(s,kisa)=>s===bugun()?'Bugün':s===kaydir(bugun(),-1)?'Dün':gunTar(
 /* ---- Bağlantı: #b=<veritabanı adresi>&d=<defter kodu> ---- */
 const SUNUCU=/^([\w-]+(\.[\w-]+)?\.(firebaseio\.com|firebasedatabase\.app)|localhost:\d+)$/;
 function linkOku(){
-  const p=new URLSearchParams(location.hash.slice(1)),b=p.get('b'),d=p.get('d');
+  const p=new URLSearchParams(location.hash.slice(1).replace(/&amp;/g,'&')),b=p.get('b'),d=p.get('d');
   if(!b||!d||!SUNUCU.test(b)||!/^[\w-]{16,}$/.test(d))return;
   const eski=oku('bag');
   if(eski&&(eski.b!==b||eski.d!==d))for(const k of['veri','sira','ben'])try{localStorage.removeItem('zikir.'+k)}catch{}
@@ -244,7 +244,17 @@ function dinle(){
   a.addEventListener('patch',e=>al(e,true));
   a.addEventListener('keep-alive',()=>{sonSes=Date.now()});
   a.addEventListener('cancel',()=>{hata='Defter erişime kapalı. Bağlantınızı kontrol edin.';ciz()});
-  a.onerror=()=>{if(a!==akis)return;bagli=false;if(a.readyState===2&&navigator.onLine)hata='Deftere ulaşılamıyor. Bağlantınızı kontrol edin.';ciz()};
+  a.onerror=()=>{if(a!==akis)return;bagli=false;ciz();if(navigator.onLine)neden(a)};
+}
+// EventSource hatanın sebebini söylemez; düz bir istekle öğreniriz
+async function neden(a){
+  let m;
+  try{
+    const r=await fetch(`${kok()}/kisiler.json${ek('?')}`,{signal:AbortSignal.timeout(10000)});
+    if(r.ok)return;
+    m=r.status===401||r.status===403?'Defter izin vermiyor (hata 401). Firebase kuralları yayımlanmamış ya da bağlantı eksik kopyalanmış.':`Veritabanı yanıt vermedi (hata ${r.status}).`;
+  }catch{m='Veritabanına ulaşılamıyor. İnternetinizi kontrol edin.'}
+  if(a===akis&&!bagli){hata=m;ciz()}
 }
 /* Yarım kalan sayaçlar: uygulama kapansa da durur */
 const taslak=oku('sayac',{});
