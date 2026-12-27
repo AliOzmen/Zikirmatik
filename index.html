@@ -36,7 +36,7 @@ header p{margin:0}
 #durum.hata{color:var(--red);font-weight:600}
 .zikir{padding-block:22px;border-bottom:1px solid var(--line)}
 .bas{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-h2{font-size:22px;line-height:1.2;margin:0}
+h2{font-size:22px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 .ar{font:24px/1.4 "Noto Naskh Arabic","Amiri",serif;color:var(--soft)}
 .iki{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 16px}
 .iki b{display:block;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -113,6 +113,7 @@ input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid v
 <p id="durum" role="status" hidden></p>
 <main class="ic">
   <div id="zikirler"></div>
+  <div class="zikir"><button id="yeni" style="width:100%">Zikir ekle</button></div>
   <div class="zikir"><h2>Namaz sonrası tesbihat</h2><p style="margin:6px 0 14px">33 Sübhânallah, 33 Elhamdülillah, 33 Allahü ekber. Sırayı uygulama takip eder; zikir sayılarınıza eklenmez.</p><button data-say="tesbihat" style="width:100%">Tesbihata başla</button></div>
   <section><h2>Toplamlar</h2><div id="ozet"></div></section>
   <section><h2>Son günler</h2><div id="gunler"></div></section>
@@ -136,6 +137,14 @@ input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid v
   <div class="s-alt"><button id="s-geri">Bir geri al</button><button id="s-sifir">Sıfırla</button><button id="s-kaydet">Kaydet</button><button data-kapat style="grid-column:1/-1">Sonra devam et</button></div>
 </dialog>
 
+<dialog id="yeniler" aria-labelledby="y-bas"><form id="y-form" novalidate>
+  <h2 id="y-bas">Zikir ekle</h2><p>Eklediğiniz zikir ikinizin telefonunda da görünür.</p>
+  <label for="y-ad">Zikrin adı</label><input id="y-ad" maxlength="40" autocomplete="off">
+  <p class="uyari" id="y-uyari" role="alert"></p>
+  <div class="alt"><button type="button" data-kapat>Kapat</button><button class="ana">Ekle</button></div>
+  <ul id="y-liste"></ul>
+</form></dialog>
+
 <dialog id="isimler" aria-labelledby="i-bas"><form id="i-form">
   <h2 id="i-bas">İsimler</h2>
   <label for="i1">Siz</label><input id="i1" maxlength="30" autocomplete="off" required>
@@ -158,7 +167,8 @@ input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid v
 const $=i=>document.getElementById(i);
 const ZIKIR=[
   {id:'istigfar',ad:'Tövbe istiğfar',ar:'أستغفر الله'},
-  {id:'tevhid',ad:'Kelime-i tevhid',ar:'لا إله إلا الله'}
+  {id:'tevhid',ad:'Kelime-i tevhid',ar:'لا إله إلا الله'},
+  {id:'salavat',ad:'Salavat',ar:'اللهم صل على محمد'}
 ];
 const TESBIHAT=['Sübhânallah','Elhamdülillah','Allahü ekber'];
 const EN_COK=100000;
@@ -206,6 +216,9 @@ function uygula(kokv,yol,v){
   const son=p.at(-1);if(v===null)delete o[son];else o[son]=v;
   return yeni;
 }
+/* Sabit zikirler + ikisinin eklediği zikirler (zikirler/<id>: {ad,t,gizli?}) */
+const tumZikir=v=>[...ZIKIR,...Object.entries(v.zikirler||{}).map(([id,z])=>({id,ar:'',ek:true,...z})).sort((x,y)=>x.t-y.t)];
+const zAd=(id,v=veri())=>tumZikir(v).find(z=>z.id===id)?.ad||'Yeni zikir';
 const veri=()=>sira().reduce((v,i)=>uygula(v,i.yol,i.v),sunucu);
 const kimlik=()=>Date.now().toString(36)+'-'+[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(16).padStart(2,'0')).join('');
 
@@ -213,18 +226,22 @@ function islem(yol,v){
   if(!siraYaz([...sira(),{id:kimlik(),yol,v}])){hata='Telefon kaydı tutamadı. Tarayıcının depolama iznini kontrol edin.';ciz();return false}
   ciz();gonder();return true;
 }
-let gonderiyor=false;
+let gonderiyor=false,kuralEski=false;
 async function gonder(){
   if(demo||!bag||gonderiyor)return;
   gonderiyor=true;
   try{
-    for(let i;i=sira()[0];){
+    let kural=false;
+    for(let i;i=sira().find(x=>!kural||!x.yol.startsWith('zikirler/'));){
       const r=await fetch(`${kok()}/${i.yol}.json${ek('?')}`,{method:i.v===null?'DELETE':'PUT',body:i.v===null?undefined:JSON.stringify(i.v),signal:AbortSignal.timeout(15000)});
+      // Eski Firebase kuralları yeni zikre izin vermez; o beklerken sayılar gitmeye devam eder
+      if(r.status===401&&i.yol.startsWith('zikirler/')){kural=true;continue}
       if(!r.ok){hata=r.status===401||r.status===403?'Defter bu kaydı kabul etmedi. Bağlantınızı kontrol edin.':'Sunucu kaydı şu an alamıyor. Tekrar denenecek.';break}
       hata='';
       sunucu=uygula(sunucu,i.yol,i.v);yaz('veri',sunucu);
       siraYaz(sira().filter(x=>x.id!==i.id));
     }
+    kuralEski=kural;
   }catch{/* internet yok: kayıt sırada bekler */}
   gonderiyor=false;ciz();
 }
@@ -299,7 +316,7 @@ function ciz(){
 
   const bekleyen=sira().length;
   $('ornek').hidden=!demo;$('davet').hidden=demo;
-  const d=demo?'':hata||(bekleyen?`${bekleyen} kayıt gönderilmeyi bekliyor. İnternet gelince eşinize ulaşır.`:!bagli?'Bağlantı yok. Eşinizin son sayısı eski olabilir.':'');
+  const d=demo?'':hata||(kuralEski?'Eklediğiniz zikir eşinize henüz ulaşmadı. Firebase kuralları güncellenince kendiliğinden gider.':bekleyen?`${bekleyen} kayıt gönderilmeyi bekliyor. İnternet gelince eşinize ulaşır.`:!bagli?'Bağlantı yok. Eşinizin son sayısı eski olabilir.':'');
   // Kısa kopmalarda yazı yanıp sönmesin
   clearTimeout(ciz.t);
   const goster=()=>{$('durum').hidden=!d;$('durum').textContent=d;$('durum').className=hata?'hata':''};
@@ -309,19 +326,20 @@ function ciz(){
     const l=hepsi.filter(k=>o(k)&&k.k===kim&&k.z===z).sort((x,y)=>y.t-x.t)[0];
     return l?(gunStr(new Date(l.t))===l.g?'son kayıt '+new Date(l.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'sonradan eklendi'):'henüz kayıt yok';
   };
-  if(!$('zikirler').firstChild)$('zikirler').innerHTML=ZIKIR.map(z=>`<div class="zikir"><div class="bas"><h2>${z.ad}</h2><span class="ar" lang="ar" dir="rtl">${z.ar}</span></div><div class="iki" id="z-${z.id}"></div><div class="ikili"><button class="ana" data-ekle="${z.id}">Sayı gir</button><button data-say="${z.id}">Dokunarak say</button></div></div>`).join('');
-  for(const z of ZIKIR)$('z-'+z.id).innerHTML=[ben,es].map((k,i)=>`<div class="${i?'es':'ben'}"><span>${kacis(adlar[i])}</span><b>${sayi(topla(k,z.id,o))}</b><small>${son(k,z.id)}</small></div>`).join('');
+  const hep=tumZikir(v),gor=hep.filter(z=>!z.gizli||hepsi.some(k=>o(k)&&k.z===z.id)),imza=JSON.stringify(gor);
+  if($('zikirler').dataset.imza!==imza){$('zikirler').dataset.imza=imza;$('zikirler').innerHTML=gor.map(z=>`<div class="zikir"><div class="bas"><h2>${kacis(z.ad)}</h2><span class="ar" lang="ar" dir="rtl">${z.ar}</span></div><div class="iki" id="z-${kacis(z.id)}"></div><div class="ikili"><button class="ana" data-ekle="${kacis(z.id)}">Sayı gir</button><button data-say="${kacis(z.id)}">Dokunarak say</button></div></div>`).join('')}
+  for(const z of gor)$('z-'+z.id).innerHTML=[ben,es].map((k,i)=>`<div class="${i?'es':'ben'}"><span>${kacis(adlar[i])}</span><b>${sayi(topla(k,z.id,o))}</b><small>${son(k,z.id)}</small></div>`).join('');
 
   for(const x of document.querySelectorAll('[data-say]')){const n=taslak[x.dataset.say];const t=x.dataset.say==='tesbihat';x.textContent=t?(n?'Tesbihata devam et':'Tesbihata başla'):n?`Saymaya devam (${sayi(n)})`:'Dokunarak say'}
 
   const pzt=kaydir(b,-((gunTar(b).getDay()+6)%7)),ay=b.slice(0,8)+'01';
   const bas=(ilk)=>`<thead><tr><th>${ilk}</th><th>${kacis(adlar[0])}</th><th>${kacis(adlar[1])}</th><th>Birlikte</th></tr></thead>`;
   const satir=(ad,x,y)=>`<tr><td>${ad}</td><td>${sayi(x)}</td><td>${sayi(y)}</td><td>${sayi(x+y)}</td></tr>`;
-  $('ozet').innerHTML=ZIKIR.map(z=>`<table>${bas(z.ad)}<tbody>${[['Bu hafta',k=>k.g>=pzt],['Bu ay',k=>k.g>=ay],['Baştan beri',()=>true]].map(([ad,s])=>satir(ad,topla(ben,z.id,s),topla(es,z.id,s))).join('')}</tbody></table>`).join('');
+  $('ozet').innerHTML=hep.filter(z=>!z.gizli||hepsi.some(k=>k.z===z.id)).map(z=>`<table>${bas(kacis(z.ad))}<tbody>${[['Bu hafta',k=>k.g>=pzt],['Bu ay',k=>k.g>=ay],['Baştan beri',()=>true]].map(([ad,s])=>satir(ad,topla(ben,z.id,s),topla(es,z.id,s))).join('')}</tbody></table>`).join('');
   $('gunler').innerHTML=`<table>${bas('Gün')}<tbody>${Array.from({length:14},(_,i)=>kaydir(b,-i)).map(g=>satir(`<button class="yalin" data-gun="${g}">${gunAd(g,true)}</button>`,topla(ben,0,k=>k.g===g),topla(es,0,k=>k.g===g))).join('')}</tbody></table>`;
 
   const l=hepsi.filter(o).sort((x,y)=>y.t-x.t);
-  $('kayitlar').innerHTML=l.map(k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(ZIKIR.find(z=>z.id===k.z)?.ad||k.z)}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
+  $('kayitlar').innerHTML=l.map(k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(zAd(k.z,v))}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
 }
 
 /* ---- Dokunuşlar ---- */
@@ -338,8 +356,8 @@ alan.oninput=()=>{const n=temiz();alan.value=n?sayi(n):'';$('e-uyari').textConte
 document.addEventListener('click',e=>{
   const x=e.target.closest('button');if(!x)return;const d=x.dataset;
   if(d.ekle){
-    const z=ZIKIR.find(z=>z.id===d.ekle);eklenen={z:z.id,g:bakilan};
-    $('e-bas').textContent=z.ad;$('e-gun').textContent=gunAd(bakilan)==='Bugün'?'Bugünün sayısına eklenir.':`${gunTar(bakilan).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})} gününe eklenir.`;
+    eklenen={z:d.ekle,g:bakilan};
+    $('e-bas').textContent=zAd(d.ekle);$('e-gun').textContent=gunAd(bakilan)==='Bugün'?'Bugünün sayısına eklenir.':`${gunTar(bakilan).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})} gününe eklenir.`;
     $('e-soru').textContent='Kaç tane çektiniz?';alan.value='';$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();
   }
   if(d.say)sayacAc(d.say);
@@ -349,12 +367,18 @@ document.addEventListener('click',e=>{
   if(d.duzenle){
     const k=veri().kayit?.[d.duzenle];if(!k)return;
     eklenen={id:d.duzenle};
-    $('e-bas').textContent='Kaydı düzenle';$('e-gun').textContent=`${ZIKIR.find(z=>z.id===k.z)?.ad||k.z}, ${gunTar(k.g).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}`;
+    $('e-bas').textContent='Kaydı düzenle';$('e-gun').textContent=`${zAd(k.z)}, ${gunTar(k.g).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}`;
     $('e-soru').textContent='Doğru sayı';alan.value=sayi(k.n);$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();alan.select();
   }
   if(d.sil){
     const k=veri().kayit?.[d.sil];if(!k)return;
     if(islem('kayit/'+d.sil,null))tost(`${sayi(k.n)} silindi.`,()=>islem('kayit/'+d.sil,k));
+  }
+  if(d.kaldir){
+    const v=veri(),z=v.zikirler?.[d.kaldir];if(!z)return;
+    // Sayısı olan zikir silinmez, gizlenir: geçmiş toplamlar kaybolmasın
+    const var_=Object.values(v.kayit||{}).some(k=>k.z===d.kaldir);
+    islem('zikirler/'+d.kaldir,var_?{...z,gizli:true}:null);yListe();
   }
   if(d.kim){ben=d.kim;yaz('ben',ben);ciz()}
 });
@@ -386,7 +410,7 @@ function sayacCiz(){
 }
 function say(n){taslak[eklenen.z]=n;yaz('sayac',taslak);sayacCiz()}
 function sayacAc(z){
-  eklenen={z,g:bakilan};$('s-bas').textContent=`${ZIKIR.find(x=>x.id===z)?.ad}, ${gunAd(bakilan)}`;
+  eklenen={z,g:bakilan};$('s-bas').textContent=`${z==='tesbihat'?'':zAd(z)}, ${gunAd(bakilan)}`;
   $('tost').hidden=true;sayacCiz();$('sayac').showModal();$('s-dokun').focus();ekranAcik();
 }
 const birArt=()=>{const n=(taslak[eklenen.z]||0)+1;const tes=eklenen.z==='tesbihat';if(n>(tes?99:EN_COK))return;say(n);navigator.vibrate?.(n%(tes?33:100)?15:[80,60,80])};
@@ -410,6 +434,20 @@ $('g-ad').onsubmit=e=>{
 $('geri').onclick=()=>{bakilan=kaydir(bakilan,-1);ciz()};
 $('ileri').onclick=()=>{if(bakilan<bugun())bakilan=kaydir(bakilan,1);ciz()};
 $('bugune').onclick=()=>{bakilan=bugun();ciz()};
+function yListe(){
+  $('y-liste').innerHTML=tumZikir(veri()).filter(z=>z.ek&&!z.gizli).map(z=>`<li><div>${kacis(z.ad)}</div><button type="button" class="yalin" data-kaldir="${kacis(z.id)}">Kaldır</button></li>`).join('');
+}
+$('yeni').onclick=()=>{$('y-ad').value='';$('y-uyari').textContent='';$('tost').hidden=true;yListe();$('yeniler').showModal();$('y-ad').focus()};
+$('y-ad').oninput=()=>$('y-uyari').textContent='';
+$('y-form').onsubmit=e=>{
+  e.preventDefault();const ad=$('y-ad').value.trim().replace(/\s+/g,' '),ayni=x=>x.toLocaleLowerCase('tr')===ad.toLocaleLowerCase('tr');
+  if(!ad){$('y-uyari').textContent='Önce zikrin adını yazın.';return}
+  const z=tumZikir(veri()).find(z=>ayni(z.ad));
+  if(z&&!z.gizli){$('y-uyari').textContent='Bu zikir zaten var.';return}
+  $('yeniler').close();
+  // Kaldırılmış bir zikir yeniden eklenirse eski sayılarıyla geri gelir
+  if(islem('zikirler/'+(z?z.id:'z'+kimlik()),{ad,t:z?z.t:Date.now()}))tost(`${ad} eklendi.`);
+};
 $('isim').onclick=()=>{const k=veri().kisiler;$('i1').value=k[ben];$('i2').value=k[ben==='a'?'b':'a'];$('isimler').showModal()};
 $('i-form').onsubmit=e=>{
   e.preventDefault();const k=veri().kisiler,es=ben==='a'?'b':'a',x=$('i1').value.trim(),y=$('i2').value.trim();if(!x||!y)return;
