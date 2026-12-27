@@ -61,7 +61,12 @@ th,td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:right;font
 th:first-child,td:first-child{text-align:left;padding-left:0}
 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}
 td:nth-child(2){color:var(--ben);font-weight:600}td:nth-child(3){color:var(--es);font-weight:600}
-td button{min-height:44px;margin:-8px 0;text-align:left;padding:0!important}
+.gs{border-bottom:1px solid var(--line);padding:10px 0}
+.gu{display:flex;align-items:center;gap:12px}.gu>div{flex:1}
+.gu>button{flex:none;font-size:15px;padding:0 12px}
+.gu .yalin{min-height:34px;padding:0;text-align:left}
+.gu small{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.gl{background:var(--field);border-radius:12px;padding:0 12px;margin-top:10px}.gl li:last-child{border:0}
 ul{list-style:none;margin:8px 0 0;padding:0}
 li{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
 li div{flex:1}li small{color:var(--soft);display:block;font-size:14px}
@@ -277,7 +282,7 @@ async function neden(a){
 }
 /* Yarım kalan sayaçlar: uygulama kapansa da durur */
 const taslak=oku('sayac',{});
-let bakilan=bugun(),bilinen=bugun();
+let acikGun='',bakilan=bugun(),bilinen=bugun();
 function tazele(){
   const b=bugun();
   if(b!==bilinen){if(bakilan===bilinen)bakilan=b;bilinen=b;ciz()}
@@ -336,10 +341,14 @@ function ciz(){
   const bas=(ilk)=>`<thead><tr><th>${ilk}</th><th>${kacis(adlar[0])}</th><th>${kacis(adlar[1])}</th><th>Birlikte</th></tr></thead>`;
   const satir=(ad,x,y)=>`<tr><td>${ad}</td><td>${sayi(x)}</td><td>${sayi(y)}</td><td>${sayi(x+y)}</td></tr>`;
   $('ozet').innerHTML=hep.filter(z=>!z.gizli||hepsi.some(k=>k.z===z.id)).map(z=>`<table>${bas(kacis(z.ad))}<tbody>${[['Bu hafta',k=>k.g>=pzt],['Bu ay',k=>k.g>=ay],['Baştan beri',()=>true]].map(([ad,s])=>satir(ad,topla(ben,z.id,s),topla(es,z.id,s))).join('')}</tbody></table>`).join('');
-  $('gunler').innerHTML=`<table>${bas('Gün')}<tbody>${Array.from({length:14},(_,i)=>kaydir(b,-i)).map(g=>satir(`<button class="yalin" data-gun="${g}">${gunAd(g,true)}</button>`,topla(ben,0,k=>k.g===g),topla(es,0,k=>k.g===g))).join('')}</tbody></table>`;
 
-  const l=hepsi.filter(o).sort((x,y)=>y.t-x.t);
-  $('kayitlar').innerHTML=l.map(k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(zAd(k.z,v))}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
+  const kayitSatir=k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(zAd(k.z,v))}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`;
+  const liste=g=>hepsi.filter(k=>k.g===g).sort((x,y)=>y.t-x.t).map(kayitSatir).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
+  $('kayitlar').innerHTML=liste(bakilan);
+  $('gunler').innerHTML=Array.from({length:14},(_,i)=>kaydir(b,-i-1)).map(g=>{
+    const x=topla(ben,0,k=>k.g===g),y=topla(es,0,k=>k.g===g),ac=acikGun===g;
+    return `<div class="gs"><div class="gu"><div><button class="yalin" data-gun="${g}">${gunAd(g)}</button><small><span class="ben">${kacis(adlar[0])} ${sayi(x)}</span>, <span class="es">${kacis(adlar[1])} ${sayi(y)}</span></small></div><button data-ac="${g}" aria-expanded="${ac}">${ac?'Kapat':'Kayıtları gör'}</button></div>${ac?`<ul class="gl">${liste(g)}</ul>`:''}</div>`;
+  }).join('');
 }
 
 /* ---- Dokunuşlar ---- */
@@ -363,6 +372,7 @@ document.addEventListener('click',e=>{
   if(d.say)sayacAc(d.say);
   if(d.arti){alan.value=sayi(temiz()+ +d.arti);$('e-uyari').textContent=''}
   if('kapat'in d)x.closest('dialog').close();
+  if(d.ac){acikGun=acikGun===d.ac?'':d.ac;ciz();document.querySelector(`[data-ac="${d.ac}"]`)?.focus({preventScroll:true})}
   if(d.gun){bakilan=d.gun;ciz();scrollTo({top:0})}
   if(d.duzenle){
     const k=veri().kayit?.[d.duzenle];if(!k)return;
