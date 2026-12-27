@@ -17,7 +17,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",Roboto,system-ui,sans-serif;overflow-x:clip}
 .ic{max-width:680px;margin:auto;padding-inline:18px}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{min-height:48px;border:0;border-radius:12px;background:var(--field);padding:0 16px;font-weight:600;cursor:pointer}
 button.ana{background:#1c3a8a;color:#fff}
 button.yalin{background:none;padding:0 8px;color:var(--ben)}
@@ -61,12 +61,11 @@ th,td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:right;font
 th:first-child,td:first-child{text-align:left;padding-left:0}
 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}
 td:nth-child(2){color:var(--ben);font-weight:600}td:nth-child(3){color:var(--es);font-weight:600}
-.gs{border-bottom:1px solid var(--line);padding:10px 0}
-.gu{display:flex;align-items:center;gap:12px}.gu>div{flex:1}
-.gu>button{flex:none;font-size:15px;padding:0 12px}
-.gu .yalin{min-height:34px;padding:0;text-align:left}
-.gu small{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.gl{background:var(--field);border-radius:12px;padding:0 12px;margin-top:10px}.gl li:last-child{border:0}
+.gr{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr)) 14px;gap:8px;align-items:center;width:100%;min-height:46px;padding:0;border-radius:0;background:none;border-bottom:1px solid var(--line);text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
+.gr span:first-child{text-align:left}.gr .ben,.gr .es{font-weight:600}
+.gr i{font:22px/1 system-ui,sans-serif;color:var(--soft);text-align:center}.gr[aria-expanded=true] i{transform:rotate(90deg)}
+.gb{font-size:14px;color:var(--soft);align-items:end;padding-bottom:8px;margin-top:10px;overflow-wrap:anywhere}
+.gl{background:var(--field);border-radius:12px;padding:0 12px;margin:8px 0}.gl ul{margin:0}.gl>button{padding:0}
 ul{list-style:none;margin:8px 0 0;padding:0}
 li{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
 li div{flex:1}li small{color:var(--soft);display:block;font-size:14px}
@@ -77,7 +76,7 @@ dialog{border:0;padding:22px 18px 26px;width:100%;max-width:680px;margin:auto au
 dialog::backdrop{background:#0a1230a6}
 dialog p{margin:4px 0 14px;color:var(--soft)}
 label{display:block;font-weight:600;margin-top:14px}
-input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:6px 14px}
+input,select{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:6px 14px}
 #sayi{font-size:44px;font-weight:700;text-align:center;min-height:76px}
 .hizli{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .hizli button{padding:0}
@@ -129,6 +128,7 @@ input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid v
 
 <dialog id="ekle" aria-labelledby="e-bas"><form id="e-form" novalidate>
   <h2 id="e-bas"></h2><p id="e-gun"></p>
+  <div id="e-sec" hidden><label for="e-zikir">Hangi zikir?</label><select id="e-zikir" style="margin-bottom:14px"></select></div>
   <label for="sayi" id="e-soru">Kaç tane çektiniz?</label>
   <input id="sayi" inputmode="numeric" autocomplete="off" placeholder="0">
   <div class="hizli"><button type="button" data-arti="33">+33</button><button type="button" data-arti="100">+100</button><button type="button" data-arti="500">+500</button><button type="button" data-arti="1000">+1.000</button></div>
@@ -345,9 +345,9 @@ function ciz(){
   const kayitSatir=k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(zAd(k.z,v))}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`;
   const liste=g=>hepsi.filter(k=>k.g===g).sort((x,y)=>y.t-x.t).map(kayitSatir).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
   $('kayitlar').innerHTML=liste(bakilan);
-  $('gunler').innerHTML=Array.from({length:14},(_,i)=>kaydir(b,-i-1)).map(g=>{
+  $('gunler').innerHTML=`<div class="gr gb"><span>Gün</span><span>${kacis(adlar[0])}</span><span>${kacis(adlar[1])}</span><span>Birlikte</span><i></i></div>`+Array.from({length:14},(_,i)=>kaydir(b,-i-1)).map(g=>{
     const x=topla(ben,0,k=>k.g===g),y=topla(es,0,k=>k.g===g),ac=acikGun===g;
-    return `<div class="gs"><div class="gu"><div><button class="yalin" data-gun="${g}">${gunAd(g)}</button><small><span class="ben">${kacis(adlar[0])} ${sayi(x)}</span>, <span class="es">${kacis(adlar[1])} ${sayi(y)}</span></small></div><button data-ac="${g}" aria-expanded="${ac}">${ac?'Kapat':'Kayıtları gör'}</button></div>${ac?`<ul class="gl">${liste(g)}</ul>`:''}</div>`;
+    return `<button class="gr" data-ac="${g}" aria-expanded="${ac}"><span>${gunAd(g,true)}</span><span class="ben">${sayi(x)}</span><span class="es">${sayi(y)}</span><span>${sayi(x+y)}</span><i aria-hidden="true">›</i></button>${ac?`<div class="gl"><ul>${liste(g)}</ul><button class="yalin" data-gune="${g}">+ Bu güne sayı ekle</button></div>`:''}`;
   }).join('');
 }
 
@@ -364,19 +364,20 @@ alan.oninput=()=>{const n=temiz();alan.value=n?sayi(n):'';$('e-uyari').textConte
 
 document.addEventListener('click',e=>{
   const x=e.target.closest('button');if(!x)return;const d=x.dataset;
-  if(d.ekle){
-    eklenen={z:d.ekle,g:bakilan};
-    $('e-bas').textContent=zAd(d.ekle);$('e-gun').textContent=gunAd(bakilan)==='Bugün'?'Bugünün sayısına eklenir.':`${gunTar(bakilan).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})} gününe eklenir.`;
+  if(d.ekle||d.gune){
+    eklenen={z:d.ekle,g:d.gune||bakilan};const g=eklenen.g;
+    $('e-sec').hidden=!d.gune;
+    if(d.gune)$('e-zikir').innerHTML=tumZikir(veri()).filter(z=>!z.gizli).map(z=>`<option value="${kacis(z.id)}">${kacis(z.ad)}</option>`).join('');
+    $('e-bas').textContent=d.gune?'Sayı ekle':zAd(d.ekle);$('e-gun').textContent=gunAd(g)==='Bugün'?'Bugünün sayısına eklenir.':`${gunTar(g).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})} gününe eklenir.`;
     $('e-soru').textContent='Kaç tane çektiniz?';alan.value='';$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();
   }
   if(d.say)sayacAc(d.say);
   if(d.arti){alan.value=sayi(temiz()+ +d.arti);$('e-uyari').textContent=''}
   if('kapat'in d)x.closest('dialog').close();
   if(d.ac){acikGun=acikGun===d.ac?'':d.ac;ciz();document.querySelector(`[data-ac="${d.ac}"]`)?.focus({preventScroll:true})}
-  if(d.gun){bakilan=d.gun;ciz();scrollTo({top:0})}
   if(d.duzenle){
     const k=veri().kayit?.[d.duzenle];if(!k)return;
-    eklenen={id:d.duzenle};
+    eklenen={id:d.duzenle};$('e-sec').hidden=true;
     $('e-bas').textContent='Kaydı düzenle';$('e-gun').textContent=`${zAd(k.z)}, ${gunTar(k.g).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}`;
     $('e-soru').textContent='Doğru sayı';alan.value=sayi(k.n);$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();alan.select();
   }
@@ -403,7 +404,7 @@ $('e-form').onsubmit=e=>{
     return;
   }
   const id=kimlik();
-  if(islem('kayit/'+id,{k:ben,z:eklenen.z,n,g:eklenen.g,t:Date.now()}))tost(`${sayi(n)} eklendi.`,()=>islem('kayit/'+id,null));
+  if(islem('kayit/'+id,{k:ben,z:$('e-sec').hidden?eklenen.z:$('e-zikir').value,n,g:eklenen.g,t:Date.now()}))tost(`${sayi(n)} eklendi.`,()=>islem('kayit/'+id,null));
 };
 
 /* ---- Dokunarak sayma ---- */
