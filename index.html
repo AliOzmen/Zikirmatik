@@ -123,7 +123,7 @@ input{display:block;width:100%;min-height:52px;margin-top:6px;border:2px solid v
 
 <dialog id="ekle" aria-labelledby="e-bas"><form id="e-form" novalidate>
   <h2 id="e-bas"></h2><p id="e-gun"></p>
-  <label for="sayi">Kaç tane çektiniz?</label>
+  <label for="sayi" id="e-soru">Kaç tane çektiniz?</label>
   <input id="sayi" inputmode="numeric" autocomplete="off" placeholder="0">
   <div class="hizli"><button type="button" data-arti="33">+33</button><button type="button" data-arti="100">+100</button><button type="button" data-arti="500">+500</button><button type="button" data-arti="1000">+1.000</button></div>
   <p class="uyari" id="e-uyari" role="alert"></p>
@@ -177,10 +177,12 @@ const bugun=()=>gunStr(new Date());
 const kaydir=(s,n)=>{const d=gunTar(s);d.setDate(d.getDate()+n);return gunStr(d)};
 const gunAd=(s,kisa)=>s===bugun()?'Bugün':s===kaydir(bugun(),-1)?'Dün':gunTar(s).toLocaleDateString('tr-TR',kisa?{day:'numeric',month:'short'}:{day:'numeric',month:'long',weekday:'long'});
 
-/* ---- Bağlantı: #b=<veritabanı adresi>&d=<defter kodu> ---- */
+/* ---- Bağlantı: #<defter kodu>. Eski uzun biçim (#b=<veritabanı>&d=<kod>) de geçerli ---- */
+const VERITABANI='zikirmatik-442bb-default-rtdb.europe-west1.firebasedatabase.app';
 const SUNUCU=/^([\w-]+(\.[\w-]+)?\.(firebaseio\.com|firebasedatabase\.app)|localhost:\d+)$/;
 function linkOku(){
-  const p=new URLSearchParams(location.hash.slice(1).replace(/&amp;/g,'&')),b=p.get('b'),d=p.get('d');
+  const h=location.hash.slice(1).replace(/&amp;/g,'&'),p=new URLSearchParams(h),kisa=!h.includes('=');
+  const b=kisa?VERITABANI:p.get('b'),d=kisa?h:p.get('d');
   if(!b||!d||!SUNUCU.test(b)||!/^[\w-]{16,}$/.test(d))return;
   const eski=oku('bag');
   if(eski&&(eski.b!==b||eski.d!==d))for(const k of['veri','sira','ben'])try{localStorage.removeItem('zikir.'+k)}catch{}
@@ -319,7 +321,7 @@ function ciz(){
   $('gunler').innerHTML=`<table>${bas('Gün')}<tbody>${Array.from({length:14},(_,i)=>kaydir(b,-i)).map(g=>satir(`<button class="yalin" data-gun="${g}">${gunAd(g,true)}</button>`,topla(ben,0,k=>k.g===g),topla(es,0,k=>k.g===g))).join('')}</tbody></table>`;
 
   const l=hepsi.filter(o).sort((x,y)=>y.t-x.t);
-  $('kayitlar').innerHTML=l.map(k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(ZIKIR.find(z=>z.id===k.z)?.ad||k.z)}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
+  $('kayitlar').innerHTML=l.map(k=>`<li><div><b class="${k.k===ben?'ben':'es'}">${sayi(+k.n||0)}</b> ${kacis(ZIKIR.find(z=>z.id===k.z)?.ad||k.z)}<small>${kacis(kisi[k.k]||'')}, ${new Date(+k.t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</small></div>${k.k===ben?`<button class="yalin" data-duzenle="${kacis(k.id)}">Düzenle</button><button class="yalin" data-sil="${kacis(k.id)}">Sil</button>`:''}</li>`).join('')||'<li class="bos">Bu gün için kayıt yok.</li>';
 }
 
 /* ---- Dokunuşlar ---- */
@@ -338,12 +340,18 @@ document.addEventListener('click',e=>{
   if(d.ekle){
     const z=ZIKIR.find(z=>z.id===d.ekle);eklenen={z:z.id,g:bakilan};
     $('e-bas').textContent=z.ad;$('e-gun').textContent=gunAd(bakilan)==='Bugün'?'Bugünün sayısına eklenir.':`${gunTar(bakilan).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})} gününe eklenir.`;
-    alan.value='';$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();
+    $('e-soru').textContent='Kaç tane çektiniz?';alan.value='';$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();
   }
   if(d.say)sayacAc(d.say);
   if(d.arti){alan.value=sayi(temiz()+ +d.arti);$('e-uyari').textContent=''}
   if('kapat'in d)x.closest('dialog').close();
   if(d.gun){bakilan=d.gun;ciz();scrollTo({top:0})}
+  if(d.duzenle){
+    const k=veri().kayit?.[d.duzenle];if(!k)return;
+    eklenen={id:d.duzenle};
+    $('e-bas').textContent='Kaydı düzenle';$('e-gun').textContent=`${ZIKIR.find(z=>z.id===k.z)?.ad||k.z}, ${gunTar(k.g).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}`;
+    $('e-soru').textContent='Doğru sayı';alan.value=sayi(k.n);$('e-uyari').textContent='';$('tost').hidden=true;$('ekle').showModal();alan.focus();alan.select();
+  }
   if(d.sil){
     const k=veri().kayit?.[d.sil];if(!k)return;
     if(islem('kayit/'+d.sil,null))tost(`${sayi(k.n)} silindi.`,()=>islem('kayit/'+d.sil,k));
@@ -353,7 +361,14 @@ document.addEventListener('click',e=>{
 $('e-form').onsubmit=e=>{
   e.preventDefault();const n=temiz();
   if(n<1||n>EN_COK){$('e-uyari').textContent=n?`Tek seferde en çok ${sayi(EN_COK)} yazılabilir.`:'Önce sayıyı yazın.';alan.focus();return}
-  const id=kimlik();$('ekle').close();
+  $('ekle').close();
+  if(eklenen.id){
+    const yol='kayit/'+eklenen.id,k=veri().kayit?.[eklenen.id];
+    if(!k)tost('Bu kayıt silinmiş, değiştirilemedi.');
+    else if(k.n!==n&&islem(yol,{...k,n}))tost(`${sayi(k.n)} yerine ${sayi(n)} yazıldı.`,()=>islem(yol,k));
+    return;
+  }
+  const id=kimlik();
   if(islem('kayit/'+id,{k:ben,z:eklenen.z,n,g:eklenen.g,t:Date.now()}))tost(`${sayi(n)} eklendi.`,()=>islem('kayit/'+id,null));
 };
 
@@ -400,7 +415,7 @@ $('i-form').onsubmit=e=>{
   e.preventDefault();const k=veri().kisiler,es=ben==='a'?'b':'a',x=$('i1').value.trim(),y=$('i2').value.trim();if(!x||!y)return;
   if(x!==k[ben])islem('kisiler/'+ben,x);if(y!==k[es])islem('kisiler/'+es,y);$('isimler').close();
 };
-const link=()=>`${location.origin}${location.pathname}#b=${bag.b}&d=${bag.d}`;
+const link=()=>`${location.origin}${location.pathname}#${bag.b===VERITABANI?bag.d:`b=${bag.b}&d=${bag.d}`}`;
 $('davet').onclick=async()=>{
   if(navigator.share)try{await navigator.share({text:'Zikir defterimiz: '+link()});return}catch(e){if(e.name==='AbortError')return}
   $('d-link').value=link();$('gonder').showModal();
