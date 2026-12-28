@@ -31,7 +31,9 @@ header .ic{position:relative;padding-block:14px 26px;text-align:center}
 h1{font-size:20px;line-height:1.2;margin:0;font-weight:600}
 .toplam{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 8px;margin-top:14px}
 .toplam div{flex:0 1 calc(33.33% - 6px);font-size:15px;line-height:1.25;overflow-wrap:anywhere}
-.toplam b{display:block;font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums}
+/* --n: en uzun sayının hane sayısı; büyük toplamlar dar ekrana sığsın */
+.toplam strong{display:block;font-size:min(34px,calc(44vw/var(--n)));line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.toplam small{display:block;font-size:14px;margin-top:3px;color:#cfe0ff}
 header p{margin:0}
 #bugune{background:#fff;color:#1c3a8a;margin-top:14px}
 #durum,#ornek{margin:0;padding:10px 18px;text-align:center;font-size:15px;background:var(--field)}
@@ -41,7 +43,7 @@ header p{margin:0}
 h2{font-size:22px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 .ar{font:24px/1.4 "Noto Naskh Arabic","Amiri",serif;color:var(--soft)}
 .iki{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 16px}
-.iki b{display:block;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}
+.iki b{display:block;font-size:min(44px,calc(66vw/var(--n)));line-height:1.1;font-variant-numeric:tabular-nums}
 .iki span{font-weight:600;overflow-wrap:anywhere}
 .iki small{display:block;font-size:14px;color:var(--soft)}
 .ben{color:var(--ben)}.es{color:var(--es)}
@@ -61,11 +63,12 @@ section{padding-block:26px 4px}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
 th,td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
 th:first-child,td:first-child{text-align:left;padding-left:0}
+@media(max-width:380px){table{font-size:14px}th,td{padding-inline:2px}}
 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}
 td:nth-child(2){color:var(--ben);font-weight:600}td:nth-child(3){color:var(--es);font-weight:600}
 .gr{display:grid;grid-template-columns:52px minmax(0,1fr) 14px;gap:8px;align-items:center;width:100%;min-height:46px;padding:9px 0;border-radius:0;background:none;border-bottom:1px solid var(--line);text-align:left;font-weight:400;font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums}
 .gr{align-content:center}.gr>span:first-child{align-self:start;padding-top:2px}.gr .bos{display:block;padding-block:2px}
-.gz{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;gap:0 6px;padding-block:2px;overflow-wrap:anywhere}
+.gz{display:grid;grid-template-columns:minmax(0,1fr) 58px 58px;gap:0 6px;padding-block:2px;overflow-wrap:anywhere}
 .gz :nth-child(n+2){text-align:right}.gr .ben,.gr .es{font-weight:600}
 .gr i{font:22px/1 system-ui,sans-serif;color:var(--soft);text-align:center}.gr[aria-expanded=true] i{transform:rotate(90deg)}
 .gb,.gb .ben,.gb .es{font-size:14px;font-weight:400;color:var(--soft)}.gb{min-height:0;margin-top:10px}.gb .gz{align-items:end}
@@ -113,7 +116,7 @@ input,select{display:block;width:100%;min-height:52px;margin-top:6px;border:2px 
   <svg aria-hidden="true"><defs><pattern id="cini" width="96" height="96" patternUnits="userSpaceOnUse"><g fill="none" stroke="#5fd3dc" stroke-opacity=".34" stroke-width="1.5"><path d="M48 14 58 24H72V38L82 48 72 58V72H58L48 82 38 72H24V58L14 48 24 38V24H38Z"/><path d="M48 0V14M48 82V96M0 48H14M82 48H96M0 0 24 24M96 0 72 24M0 96 24 72M96 96 72 72"/></g><g fill="#5fd3dc" fill-opacity=".2"><path id="y" d="M48 48C40 40 42 30 48 25 54 30 56 40 48 48Z"/><use href="#y" transform="rotate(90 48 48)"/><use href="#y" transform="rotate(180 48 48)"/><use href="#y" transform="rotate(270 48 48)"/></g><circle cx="48" cy="48" r="4" fill="#e8553f"/></pattern></defs><rect width="100%" height="100%" fill="url(#cini)"/></svg>
   <div class="ic">
     <div class="gun"><button id="geri" aria-label="Önceki gün">‹</button><h1 id="tarih"></h1><button id="ileri" aria-label="Sonraki gün">›</button></div>
-    <p style="margin-top:16px">Birlikte çektiğiniz</p><div class="toplam" id="toplam"></div>
+    <p style="margin-top:16px">Bugüne kadar birlikte çektiğiniz</p><div class="toplam" id="toplam"></div>
     <button id="bugune" hidden>Bugüne dön</button>
   </div>
 </header>
@@ -338,8 +341,10 @@ function ciz(){
   if($('zikirler').dataset.imza!==imza){$('zikirler').dataset.imza=imza;$('zikirler').innerHTML=gor.map(z=>`<div class="zikir"><div class="bas"><h2>${kacis(z.ad)}</h2><span class="ar" lang="ar" dir="rtl">${z.ar}</span></div><div class="iki" id="z-${kacis(z.id)}"></div><div class="ikili"><button class="ana" data-ekle="${kacis(z.id)}">Sayı gir</button><button data-say="${kacis(z.id)}">Dokunarak say</button></div></div>`).join('')}
   // Bir günde sayısı olan zikirler; tanımı henüz gelmemiş zikir de "Yeni zikir" adıyla görünür
   const gunZ=g=>[...new Set([...hep.map(z=>z.id),...hepsi.map(k=>k.z)])].filter(z=>hepsi.some(k=>k.g===g&&k.z===z));
-  $('toplam').innerHTML=[...new Set([...gor.map(z=>z.id),...gunZ(bakilan)])].map(z=>`<div><b>${sayi(topla('a',z,o)+topla('b',z,o))}</b>${kacis(zAd(z,v))}</div>`).join('');
-  for(const z of gor)$('z-'+z.id).innerHTML=[ben,es].map((k,i)=>`<div class="${i?'es':'ben'}"><span>${kacis(adlar[i])}</span><b>${sayi(topla(k,z.id,o))}</b><small>${son(k,z.id)}</small></div>`).join('');
+  const ustZ=[...new Set([...gor.map(z=>z.id),...gunZ(bakilan)])].map(z=>({ad:zAd(z,v),hepsi:sayi(topla('a',z,()=>true)+topla('b',z,()=>true)),gun:sayi(topla('a',z,o)+topla('b',z,o))}));
+  $('toplam').style.setProperty('--n',Math.max(...ustZ.map(z=>z.hepsi.length)));
+  $('toplam').innerHTML=ustZ.map(z=>`<div><strong>${z.hepsi}</strong>${kacis(z.ad)}<small>${bakilan===b?'bugün':bakilan===kaydir(b,-1)?'dün':gunAd(bakilan,true)} <b>${z.gun}</b></small></div>`).join('');
+  for(const z of gor)$('z-'+z.id).innerHTML=[ben,es].map((k,i)=>`<div class="${i?'es':'ben'}"><span>${kacis(adlar[i])}</span><b style="--n:${sayi(topla(k,z.id,o)).length}">${sayi(topla(k,z.id,o))}</b><small>${son(k,z.id)}</small></div>`).join('');
 
   for(const x of document.querySelectorAll('[data-say]')){const n=taslak[x.dataset.say];const t=x.dataset.say==='tesbihat';x.textContent=t?(n?'Tesbihata devam et':'Tesbihata başla'):n?`Saymaya devam (${sayi(n)})`:'Dokunarak say'}
 
